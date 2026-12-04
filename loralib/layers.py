@@ -55,7 +55,7 @@ class Embedding(nn.Embedding, LoRALayer):
     def reset_parameters(self):
         nn.Embedding.reset_parameters(self)
         if hasattr(self, 'lora_A'):
-            # initialize A the same way as the default for nn.Linear and B to zero
+            # initialize A to zero and B the same way as the default for nn.Embedding (normal)
             nn.init.zeros_(self.lora_A)
             nn.init.normal_(self.lora_B)
 
@@ -119,8 +119,8 @@ class Linear(nn.Linear, LoRALayer):
     def reset_parameters(self):
         nn.Linear.reset_parameters(self)
         if hasattr(self, 'lora_A'):
-            # initialize B the same way as the default for nn.Linear and A to zero
-            # this is different than what is described in the paper but should not affect performance
+            # initialize A the same way as the default for nn.Linear and B to zero
+            # note: A uses kaiming_uniform (nn.Linear default) rather than the Gaussian in the paper; this should not affect performance
             nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
             nn.init.zeros_(self.lora_B)
 
