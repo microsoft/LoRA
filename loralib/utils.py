@@ -5,9 +5,39 @@
 import torch
 import torch.nn as nn
 
+from copy import deepcopy
 from typing import Dict
 
 from .layers import LoRALayer
+
+
+def unmerged_state_dict(model: nn.Module) -> Dict[str, torch.Tensor]:
+    """Return an independent full checkpoint with unmerged LoRA weights.
+
+    Load into a matching, unmerged model before selecting its train/eval mode.
+    Existing state_dict and adapter-only lora_state_dict behavior is unchanged.
+    This temporarily unmerges layers; do not run the model concurrently.
+    """
+    modules = list(model.modules())
+    modes = [(module, module.training) for module in modules]
+    merged = [
+        (module, module.weight.detach().clone())
+        for module in modules
+        if isinstance(module, LoRALayer) and module.merged
+    ]
+    try:
+        with torch.no_grad():
+            for module, _ in merged:
+                module.train(True)
+        return deepcopy(model.state_dict())
+    finally:
+        with torch.no_grad():
+            for module, weight in merged:
+                # Match train's .data updates without invalidating saved tensors.
+                module.weight.data.copy_(weight)
+                module.merged = True
+        for module, training in modes:
+            module.training = training
 
 
 def mark_only_lora_as_trainable(model: nn.Module, bias: str = 'none') -> None:
