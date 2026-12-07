@@ -145,6 +145,31 @@ torch.save(lora.lora_state_dict(model, bias='all'), checkpoint_path)
 ```
 4. Calling `model.eval()` will trigger the merging of LoRA parameters with the corresponding pretrained ones, which eliminates additional latency for subsequent forward passes. Calling `model.train()` again will undo the merge. This can be disabled by passing `merge_weights=False` to LoRA layers.
 
+### Full-model checkpoints
+
+For a self-contained checkpoint containing both pretrained and adapter weights,
+use `lora.unmerged_state_dict(model)`. Unlike a full `model.state_dict()` saved
+after `eval()`, it stores the base weights without the merged adapter, preventing
+the adapter from being applied twice when restored into a fresh LoRA model.
+The returned snapshot does not share tensors with the model; the original
+weights, merge flags, and individual module training modes are restored.
+
+```python
+torch.save(lora.unmerged_state_dict(model), 'ckpt_full.pt')
+
+# Use the same architecture and LoRA configuration. Load while unmerged.
+restored = BigModel()
+restored.train()
+restored.load_state_dict(torch.load('ckpt_full.pt'), strict=True)
+restored.eval()  # Or continue training.
+```
+
+The helper temporarily unmerges layers and copies the full state, so it requires
+additional checkpoint memory and must not run concurrently with inference or
+training. Legacy full checkpoints saved with merged weights are not converted
+automatically. For small adapter-only checkpoints, continue to use
+`lora.lora_state_dict`.
+
 ## Contact
 Please contact us or post an issue if you have any questions.
 
